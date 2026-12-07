@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'kamran4949701@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserWallet(data) {
+      return data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 2 && data.displayName.size() <= 40
+        && data.country is string
+        && data.country.size() >= 2 && data.country.size() <= 48
+        && data.coins is int && data.coins >= 0 && data.coins <= 100000000
+        && data.wins is int && data.wins >= 0 && data.wins <= 1000000
+        && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
+        && data.role == 'player'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateAccount(data) {
+      return data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicPlayer(data) {
+      return data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 2 && data.displayName.size() <= 40
+        && data.country is string
+        && data.country.size() >= 2 && data.country.size() <= 48
+        && data.wins is int && data.wins >= 0 && data.wins <= 1000000
+        && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoinRequest(data) {
+      return data.requestId is string
+        && data.requestId.size() >= 1 && data.requestId.size() <= 128
+        && data.requestId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string
+        && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.playerName is string
+        && data.playerName.size() >= 2 && data.playerName.size() <= 40
+        && data.packageName is string
+        && data.packageName.size() >= 2 && data.packageName.size() <= 40
+        && data.coinsAmount is int
+        && data.coinsAmount in [500, 1500, 5000, 15000]
+        && data.pricePkr is int
+        && data.pricePkr >= 100 && data.pricePkr <= 100000
+        && data.accountNumber == 'PK12JCMA1708923014949701'
+        && data.transactionRef is string
+        && data.transactionRef.size() >= 4 && data.transactionRef.size() <= 64
+        && data.senderNote is string
+        && data.senderNote.size() <= 120
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.reviewedBy is string
+        && data.reviewedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchLedgerEntry(data) {
+      return data.ledgerId is string
+        && data.ledgerId.size() >= 1 && data.ledgerId.size() <= 128
+        && data.ledgerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string
+        && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.tableId is string
+        && data.tableId.size() >= 2 && data.tableId.size() <= 64
+        && data.tableId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.tableName is string
+        && data.tableName.size() >= 2 && data.tableName.size() <= 60
+        && data.type in ['bet_entry', 'match_win']
+        && data.coinsDelta is int
+        && (
+          (data.type == 'bet_entry' && data.coinsDelta <= -50 && data.coinsDelta >= -5000) ||
+          (data.type == 'match_win' && data.coinsDelta >= 100 && data.coinsDelta <= 10000)
+        )
+        && data.mode in ['single_sir', 'double_sir']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'country', 'coins', 'wins', 'gamesPlayed', 'role', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'country', 'coins', 'wins', 'gamesPlayed', 'role', 'createdAt', 'updatedAt'])
+        && isValidUserWallet(incoming())
+        && incoming().uid == userId
+        && incoming().coins == 250
+        && incoming().wins == 0
+        && incoming().gamesPlayed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserWallet(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['coins', 'updatedAt'])
+            && incoming().coins > existing().coins
+            && incoming().coins - existing().coins <= 15000
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'country', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser()
+            && isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['coins', 'wins', 'gamesPlayed', 'updatedAt'])
+            && incoming().coins - existing().coins >= -5000
+            && incoming().coins - existing().coins <= 10000
+            && incoming().wins >= existing().wins
+            && incoming().wins - existing().wins <= 1
+            && incoming().gamesPlayed >= existing().gamesPlayed
+            && incoming().gamesPlayed - existing().gamesPlayed <= 1
+          )
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && docId == 'account'
+          && incoming().keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+          && isValidUserPrivateAccount(incoming())
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && docId == 'account'
+          && isValidUserPrivateAccount(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    match /players/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'country', 'wins', 'gamesPlayed', 'isPublic', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'country', 'wins', 'gamesPlayed', 'isPublic', 'updatedAt'])
+        && isValidPublicPlayer(incoming())
+        && incoming().uid == userId
+        && incoming().wins == 0
+        && incoming().gamesPlayed == 0
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicPlayer(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().wins >= existing().wins
+        && incoming().wins - existing().wins <= 1
+        && incoming().gamesPlayed >= existing().gamesPlayed
+        && incoming().gamesPlayed - existing().gamesPlayed <= 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'country', 'wins', 'gamesPlayed', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /coinRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll(['requestId', 'userId', 'playerName', 'packageName', 'coinsAmount', 'pricePkr', 'accountNumber', 'transactionRef', 'senderNote', 'status', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['requestId', 'userId', 'playerName', 'packageName', 'coinsAmount', 'pricePkr', 'accountNumber', 'transactionRef', 'senderNote', 'status', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && isValidCoinRequest(incoming())
+        && incoming().requestId == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && isValidCoinRequest(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().userId == existing().userId
+        && incoming().coinsAmount == existing().coinsAmount
+        && incoming().pricePkr == existing().pricePkr
+        && incoming().accountNumber == existing().accountNumber
+        && incoming().transactionRef == existing().transactionRef
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status in ['approved', 'rejected']
+        && incoming().reviewedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /matchLedger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(ledgerId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll(['ledgerId', 'userId', 'tableId', 'tableName', 'type', 'coinsDelta', 'mode', 'createdAt'])
+        && incoming().keys().hasOnly(['ledgerId', 'userId', 'tableId', 'tableName', 'type', 'coinsDelta', 'mode', 'createdAt'])
+        && isValidMatchLedgerEntry(incoming())
+        && incoming().ledgerId == ledgerId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Rung Royal — Online Court Piece",
+  "description": "Play Rung (Court Piece) online worldwide with live 4-player tables, Single Sir & Double Sir modes, coin stake tables, and player accounts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "Player wallet balance, stats, and public display handle.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Table display name."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "description": "Player country or region."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current spendable coin balance."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total matches won."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total matches completed."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player"],
+          "description": "Assigned role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "displayName", "country", "coins", "wins", "gamesPlayed", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Isolated PII document storing the user's email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "PublicPlayer": {
+      "title": "PublicPlayer",
+      "description": "Public worldwide leaderboard entry without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "country", "wins", "gamesPlayed", "isPublic", "updatedAt"]
+    },
+    "CoinRequest": {
+      "title": "CoinRequest",
+      "description": "Player coin purchase deposit request referencing PK12JCMA1708923014949701.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "coinsAmount": {
+          "type": "integer",
+          "enum": [500, 1500, 5000, 15000]
+        },
+        "pricePkr": {
+          "type": "integer"
+        },
+        "accountNumber": {
+          "type": "string",
+          "enum": ["PK12JCMA1708923014949701"]
+        },
+        "transactionRef": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "senderNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["requestId", "userId", "playerName", "packageName", "coinsAmount", "pricePkr", "accountNumber", "transactionRef", "senderNote", "status", "reviewedBy", "createdAt", "updatedAt"]
+    },
+    "MatchLedgerEntry": {
+      "title": "MatchLedgerEntry",
+      "description": "Audit record of table bet entry or match payout.",
+      "type": "object",
+      "properties": {
+        "ledgerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["bet_entry", "match_win"]
+        },
+        "coinsDelta": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["single_sir", "double_sir"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ledgerId", "userId", "tableId", "tableName", "type", "coinsDelta", "mode", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "Player wallet balance and profile owned by userId."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "Isolated PII storage for player email."
+    },
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayer" },
+      "description": "Public worldwide leaderboard entries without PII."
+    },
+    "/coinRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CoinRequest" },
+      "description": "Coin deposit requests referencing PK12JCMA1708923014949701."
+    },
+    "/matchLedger/{ledgerId}": {
+      "schema": { "$ref": "#/entities/MatchLedgerEntry" },
+      "description": "Match bet entry and payout ledger entries."
+    }
+  }
+}
